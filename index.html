@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#123b36">
+  <title>旅の精算</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #18312e;
+      --muted: #667b77;
+      --paper: #f4f7f3;
+      --card: #ffffff;
+      --line: #dce7e1;
+      --green: #17695b;
+      --green-dark: #123b36;
+      --mint: #e7f3ed;
+      --coral: #d56d50;
+      --red: #a7483d;
+      --shadow: 0 10px 28px rgba(23, 59, 52, .07);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans JP", Meiryo, sans-serif;
+      font-synthesis: none;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); line-height: 1.55; }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    .hero { padding: 26px 18px 22px; background: var(--green-dark); color: #fff; }
+    .hero-inner, main, .quick-nav { width: min(100%, 780px); margin-inline: auto; }
+    .eyebrow { margin: 0 0 6px; color: #b8d7cb; font-size: .78rem; font-weight: 700; letter-spacing: .12em; }
+    h1 { margin: 0; font-size: clamp(1.65rem, 7vw, 2.25rem); line-height: 1.2; letter-spacing: .02em; }
+    .hero p:last-child { margin: 9px 0 0; color: #d8e8e2; font-size: .92rem; }
+    .quick-nav { display: flex; gap: 8px; padding: 12px 16px; overflow-x: auto; background: var(--paper); position: sticky; top: 0; z-index: 5; }
+    .quick-nav a { flex: 0 0 auto; text-decoration: none; color: var(--green-dark); background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 7px 13px; font-size: .82rem; font-weight: 700; }
+    main { padding: 4px 16px 40px; }
+    .section { scroll-margin-top: 66px; margin: 12px 0 20px; }
+    .section-title { display: flex; align-items: center; gap: 11px; margin: 0 2px 12px; }
+    .step { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 12px; background: var(--green); color: white; font-size: .9rem; font-weight: 800; flex: 0 0 auto; }
+    h2 { margin: 0; font-size: 1.16rem; line-height: 1.25; }
+    .section-title p { margin: 3px 0 0; color: var(--muted); font-size: .82rem; }
+    .grid { display: grid; gap: 12px; }
+    .settings-grid { grid-template-columns: 1fr; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 17px; box-shadow: var(--shadow); }
+    .card h3 { margin: 0 0 12px; font-size: 1rem; }
+    .subhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .subhead h3 { margin: 0; }
+    .count { background: var(--mint); color: var(--green-dark); border-radius: 99px; padding: 3px 9px; font-size: .78rem; font-weight: 700; }
+    .stack { display: grid; gap: 9px; }
+    .person-row, .category-row { display: flex; align-items: center; gap: 8px; }
+    .person-row input { min-width: 0; flex: 1; }
+    .category-row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .field-label { display: block; margin: 0 0 6px; color: #48615c; font-size: .82rem; font-weight: 700; }
+    .field { width: 100%; min-height: 46px; padding: 10px 12px; color: var(--ink); background: #fff; border: 1px solid #cbd9d2; border-radius: 11px; outline: none; }
+    .field:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(23, 105, 91, .13); }
+    .form-grid { display: grid; gap: 12px; }
+    .amount-wrap { position: relative; }
+    .amount-wrap .field { padding-right: 42px; }
+    .yen { position: absolute; right: 13px; top: 50%; transform: translateY(-50%); color: var(--muted); font-weight: 700; pointer-events: none; }
+    .inline-form { display: flex; gap: 8px; margin-top: 12px; }
+    .inline-form .field { min-width: 0; flex: 1; }
+    .btn { min-height: 44px; padding: 9px 14px; border: 0; border-radius: 11px; color: #fff; background: var(--green); font-weight: 750; transition: filter .15s, transform .15s; }
+    .btn:hover { filter: brightness(1.06); }
+    .btn:active { transform: scale(.98); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .btn-soft { color: var(--green-dark); background: var(--mint); }
+    .btn-quiet { min-height: 36px; padding: 6px 10px; color: var(--red); background: #fff2ef; font-size: .82rem; }
+    .btn-small { min-height: 36px; padding: 6px 10px; font-size: .82rem; }
+    .empty { margin: 0; padding: 12px; border: 1px dashed #cbd9d2; border-radius: 12px; color: var(--muted); text-align: center; font-size: .86rem; }
+    .participants { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .check { display: flex; align-items: center; gap: 8px; min-height: 43px; padding: 8px 10px; background: #f6faf7; border: 1px solid var(--line); border-radius: 11px; font-size: .87rem; overflow-wrap: anywhere; }
+    .check input { width: 19px; height: 19px; margin: 0; accent-color: var(--green); flex: 0 0 auto; }
+    .hint { margin: 7px 0 0; color: var(--muted); font-size: .78rem; }
+    .action-row { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px; }
+    .records { display: grid; gap: 9px; margin-top: 14px; }
+    .record { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 13px; background: #fbfdfb; }
+    .record-main { min-width: 0; }
+    .record-title { margin: 0; font-weight: 750; font-size: .92rem; overflow-wrap: anywhere; }
+    .record-meta { margin: 3px 0 0; color: var(--muted); font-size: .78rem; overflow-wrap: anywhere; }
+    .record-amount { flex: 0 0 auto; font-size: 1rem; font-weight: 800; white-space: nowrap; }
+    .result-card { color: white; background: var(--green-dark); border-color: var(--green-dark); }
+    .result-card .section-title { margin-bottom: 16px; }
+    .result-card .step { color: var(--green-dark); background: #cce7da; }
+    .result-card .section-title p { color: #c4d9d1; }
+    .result-totals { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
+    .total-box { padding: 12px; border: 1px solid rgba(255,255,255,.18); border-radius: 13px; background: rgba(255,255,255,.07); }
+    .total-box span { display: block; color: #c4d9d1; font-size: .76rem; }
+    .total-box strong { display: block; margin-top: 3px; font-size: 1.05rem; }
+    .balances { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 13px; }
+    .balance { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 12px; color: var(--ink); background: #fff; border-radius: 12px; }
+    .balance-name { min-width: 0; font-weight: 750; overflow-wrap: anywhere; }
+    .balance-detail { display: block; color: var(--muted); font-size: .73rem; font-weight: 500; }
+    .balance-value { flex: 0 0 auto; text-align: right; font-weight: 850; white-space: nowrap; }
+    .receive { color: #16765e; }
+    .pay { color: #b34f41; }
+    .settlement { margin-top: 14px; padding: 14px; border-radius: 14px; color: var(--ink); background: #e4f1e9; }
+    .settlement h3 { margin: 0 0 8px; font-size: .96rem; }
+    .settlement-row { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid #cbded1; font-size: .88rem; }
+    .settlement-row strong { white-space: nowrap; }
+    .settlement-note { margin: 9px 0 0; color: #526c61; font-size: .76rem; }
+    .result-explain { margin: 11px 0 0; color: #c4d9d1; font-size: .77rem; }
+    .backup { display: flex; flex-wrap: wrap; gap: 8px; }
+    .footer { margin: 16px 4px 0; color: var(--muted); font-size: .77rem; text-align: center; }
+    @media (min-width: 640px) {
+      .hero { padding: 34px 24px 28px; }
+      .quick-nav { padding-inline: 24px; }
+      main { padding: 5px 24px 50px; }
+      .settings-grid { grid-template-columns: 1fr 1fr; }
+      .form-grid.two { grid-template-columns: 1fr 1fr; }
+      .participants { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .balances { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <p class="eyebrow">TRIP SETTLEMENT</p>
+      <h1>旅の精算</h1>
+      <p>支払いを記録して、最後に誰が誰へいくら払うかをまとめます。</p>
+    </div>
+  </header>
+  <nav class="quick-nav" aria-label="ページ内メニュー">
+    <a href="#setup">① メンバー・内容</a>
+    <a href="#expenses">② 支払い</a>
+    <a href="#obligations">③ 個別支払い</a>
+    <a href="#results">精算結果</a>
+  </nav>
+  <main id="app">
+    <section class="section" id="setup">
+      <div class="section-title"><span class="step">1</span><div><h2>メンバーと支払い内容</h2><p>支払い内容は、設定2・3の両方から選べます。</p></div></div>
+      <div class="grid settings-grid">
+        <article class="card">
+          <div class="subhead"><h3>メンバー</h3><span id="peopleCount" class="count">0人</span></div>
+          <div id="peopleList" class="stack"></div>
+          <form id="personForm" class="inline-form">
+            <input class="field" name="personName" maxlength="40" placeholder="名前を入力" aria-label="追加する人の名前" required>
+            <button class="btn btn-small" type="submit">追加</button>
+          </form>
+        </article>
+        <article class="card">
+          <div class="subhead"><h3>支払い内容</h3><span id="categoryCount" class="count">0件</span></div>
+          <div id="categoryList" class="stack"></div>
+          <form id="categoryForm" class="inline-form">
+            <input class="field" name="categoryName" maxlength="40" placeholder="例：レンタカー" aria-label="追加する支払い内容" required>
+            <button class="btn btn-small" type="submit">追加</button>
+          </form>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="expenses">
+      <div class="section-title"><span class="step">2</span><div><h2>支払いを記録</h2><p>支払いごとに、割り勘にする人を選びます。</p></div></div>
+      <article class="card">
+        <form id="expenseForm" class="form-grid">
+          <div class="form-grid two">
+            <label><span class="field-label">払った人</span><select class="field" name="payer" required></select></label>
+            <label><span class="field-label">支払い内容</span><select class="field" name="category" required></select></label>
+          </div>
+          <div class="form-grid two">
+            <label><span class="field-label">払った金額</span><span class="amount-wrap"><input class="field" name="amount" type="number" min="1" step="1" inputmode="numeric" placeholder="例：12000" required><span class="yen">円</span></span></label>
+            <label><span class="field-label">支払日</span><input class="field" name="date" type="date" required></label>
+          </div>
+          <label><span class="field-label">割り勘の対象者</span><div id="participantChoices" class="participants"></div></label>
+          <p class="hint">チェックを外した人には、この支払いを割り当てません。1円未満の端数は選択順に割り振ります。</p>
+          <div class="action-row"><button class="btn" type="submit">この支払いを追加</button></div>
+        </form>
+        <div id="expenseList" class="records"></div>
+      </article>
+    </section>
+
+    <section class="section" id="obligations">
+          <div class="section-title"><span class="step">3</span><div><h2>個別に支払うお金</h2><p>割り勘とは別に、誰が誰へ支払う必要があるかを登録します。</p></div></div>
+      <article class="card">
+        <form id="transferForm" class="form-grid">
+          <div class="form-grid two">
+            <label><span class="field-label">支払う人</span><select class="field" name="from" required></select></label>
+            <label><span class="field-label">支払先</span><select class="field" name="to" required></select></label>
+          </div>
+          <label><span class="field-label">支払い内容</span><select class="field" name="category" required></select></label>
+          <div class="form-grid two">
+            <label><span class="field-label">金額</span><span class="amount-wrap"><input class="field" name="amount" type="number" min="1" step="1" inputmode="numeric" placeholder="例：3000" required><span class="yen">円</span></span></label>
+            <label><span class="field-label">支払予定日</span><input class="field" name="date" type="date" required></label>
+          </div>
+          <div class="action-row"><button id="addTransfer" class="btn" type="submit">個別支払いを追加</button></div>
+        </form>
+        <p class="hint">ここに登録した金額は未払いとして計算され、最終精算に加算されます。</p>
+        <div id="obligationList" class="records"></div>
+      </article>
+    </section>
+
+    <section class="section" id="results">
+      <article class="card result-card">
+        <div class="section-title"><span class="step">✓</span><div><h2>精算結果</h2><p>割り勘と個別支払いを含めた最終残高です。</p></div></div>
+        <div id="resultContent"></div>
+      </article>
+    </section>
+
+    <section class="section" aria-label="データの保存と移行">
+      <article class="card">
+        <h3>データの保存・移行</h3>
+        <p class="hint" style="margin:0 0 12px">入力内容はこのブラウザに自動保存されます。別の端末へ移す場合はバックアップを使ってください。</p>
+        <div class="backup">
+          <button id="exportBtn" class="btn btn-soft btn-small" type="button">バックアップを保存</button>
+          <button id="importBtn" class="btn btn-soft btn-small" type="button">バックアップを読み込む</button>
+          <input id="importFile" type="file" accept="application/json,.json" hidden>
+        </div>
+      </article>
+    </section>
+    <p class="footer">金額は円単位で計算します。入力内容は端末のブラウザ内に保存されます。</p>
+  </main>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = 'trip-settlement-ja-v2';
+      const LEGACY_STORAGE_KEY = 'trip-settlement-ja-v1';
+      const makeId = () => (globalThis.crypto && crypto.randomUUID) ? crypto.randomUUID() : `id-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const freshState = () => ({
+        people: [],
+        categories: ['交通費', '食費', '宿泊費', '入場料', 'その他'].map(name => ({ id: makeId(), name })),
+        expenses: [],
+        obligations: []
+      });
+      const normalizeState = data => ({
+        people: data.people.filter(x => x && typeof x.id === 'string' && typeof x.name === 'string'),
+        categories: data.categories.filter(x => x && typeof x.id === 'string' && typeof x.name === 'string'),
+        expenses: data.expenses.filter(x => x && typeof x.id === 'string' && Number.isFinite(Number(x.amount))).map(x => ({...x, amount: Number(x.amount), participantIds: Array.isArray(x.participantIds) ? x.participantIds : []})),
+        obligations: (Array.isArray(data.obligations) ? data.obligations : Array.isArray(data.transfers) ? data.transfers.map(x => ({...x, categoryName: '個別支払い'})) : []).filter(x => x && typeof x.id === 'string' && Number.isFinite(Number(x.amount))).map(x => ({...x, amount: Number(x.amount)}))
+      });
+      const safeLoad = () => {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
+          const source = raw || legacyRaw;
+          if (!source) return freshState();
+          const data = JSON.parse(source);
+          if (!data || !Array.isArray(data.people) || !Array.isArray(data.categories) || !Array.isArray(data.expenses)) return freshState();
+          const normalized = normalizeState(data);
+          if (!raw && normalized.obligations.length && !normalized.categories.some(c => c.name === '個別支払い')) normalized.categories.push({id: makeId(), name: '個別支払い'});
+          return normalized;
+        } catch { return freshState(); }
+      };
+      let state = safeLoad();
+      const app = document.getElementById('app');
+      const yen = value => `${new Intl.NumberFormat('ja-JP').format(Math.round(value))}円`;
+      const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+      const person = id => state.people.find(p => p.id === id);
+      const personName = id => person(id)?.name || '（削除済み）';
+      const save = () => {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+        catch { alert('データ保存ができません。ブラウザのプライベートモードやファイル表示では保存が制限される場合があります。'); }
+      };
+      const optionMarkup = (items, selected = '') => `<option value="">選択してください</option>${items.map(x => `<option value="${esc(x.id)}" ${x.id === selected ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}`;
+      const todayLocal = () => {
+        const now = new Date();
+        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      };
+
+      function calculation() {
+        const balances = new Map(state.people.map(p => [p.id, 0]));
+        const paid = new Map(state.people.map(p => [p.id, 0]));
+        const owed = new Map(state.people.map(p => [p.id, 0]));
+        const individualPaid = new Map(state.people.map(p => [p.id, 0]));
+        const individualReceived = new Map(state.people.map(p => [p.id, 0]));
+        let totalSpent = 0;
+        let totalIndividual = 0;
+        for (const expense of state.expenses) {
+          const participants = [...new Set(expense.participantIds)].filter(id => balances.has(id));
+          if (!balances.has(expense.payerId) || participants.length === 0 || expense.amount <= 0) continue;
+          const amount = Math.round(expense.amount);
+          totalSpent += amount;
+          paid.set(expense.payerId, paid.get(expense.payerId) + amount);
+          balances.set(expense.payerId, balances.get(expense.payerId) + amount);
+          const base = Math.floor(amount / participants.length);
+          const remainder = amount % participants.length;
+          participants.forEach((id, index) => {
+            const share = base + (index < remainder ? 1 : 0);
+            owed.set(id, owed.get(id) + share);
+            balances.set(id, balances.get(id) - share);
+          });
+        }
+        for (const obligation of state.obligations) {
+          if (balances.has(obligation.fromId) && balances.has(obligation.toId) && obligation.fromId !== obligation.toId && obligation.amount > 0) {
+            const amount = Math.round(obligation.amount);
+            totalIndividual += amount;
+            individualPaid.set(obligation.fromId, individualPaid.get(obligation.fromId) + amount);
+            individualReceived.set(obligation.toId, individualReceived.get(obligation.toId) + amount);
+            balances.set(obligation.fromId, balances.get(obligation.fromId) - amount);
+            balances.set(obligation.toId, balances.get(obligation.toId) + amount);
+          }
+        }
+        const creditors = [...balances].filter(([, n]) => n > 0).map(([id, amount]) => ({id, amount}));
+        const debtors = [...balances].filter(([, n]) => n < 0).map(([id, amount]) => ({id, amount: -amount}));
+        const settlements = [];
+        let i = 0, j = 0;
+        while (i < debtors.length && j < creditors.length) {
+          const amount = Math.min(debtors[i].amount, creditors[j].amount);
+          if (amount > 0) settlements.push({fromId: debtors[i].id, toId: creditors[j].id, amount});
+          debtors[i].amount -= amount;
+          creditors[j].amount -= amount;
+          if (debtors[i].amount === 0) i++;
+          if (creditors[j].amount === 0) j++;
+        }
+        return {balances, paid, owed, individualPaid, individualReceived, totalSpent, totalIndividual, settlements};
+      }
+
+      function render() {
+        document.getElementById('peopleCount').textContent = `${state.people.length}人`;
+        document.getElementById('categoryCount').textContent = `${state.categories.length}件`;
+        document.getElementById('peopleList').innerHTML = state.people.length ? state.people.map(p => `
+          <div class="person-row"><input class="field" data-person-name="${esc(p.id)}" maxlength="40" value="${esc(p.name)}" aria-label="${esc(p.name)}の名前"><button class="btn btn-quiet btn-small" type="button" data-action="remove-person" data-id="${esc(p.id)}">削除</button></div>`).join('') : '<p class="empty">メンバーを追加してください</p>';
+        document.getElementById('categoryList').innerHTML = state.categories.length ? state.categories.map(c => `
+          <div class="category-row"><span>${esc(c.name)}</span><button class="btn btn-quiet btn-small" type="button" data-action="remove-category" data-id="${esc(c.id)}">削除</button></div>`).join('') : '<p class="empty">支払い内容を追加してください</p>';
+        const expenseForm = document.getElementById('expenseForm');
+        expenseForm.elements.payer.innerHTML = optionMarkup(state.people);
+        expenseForm.elements.category.innerHTML = optionMarkup(state.categories);
+        if (!expenseForm.elements.date.value) expenseForm.elements.date.value = todayLocal();
+        document.getElementById('participantChoices').innerHTML = state.people.length ? state.people.map(p => `
+          <label class="check"><input type="checkbox" name="participant" value="${esc(p.id)}" checked><span>${esc(p.name)}</span></label>`).join('') : '<p class="empty" style="grid-column:1/-1">先にメンバーを登録してください</p>';
+        const transferForm = document.getElementById('transferForm');
+        transferForm.elements.from.innerHTML = optionMarkup(state.people);
+        transferForm.elements.to.innerHTML = optionMarkup(state.people.filter(p => p.id !== transferForm.elements.from.value));
+        transferForm.elements.category.innerHTML = optionMarkup(state.categories);
+        if (!transferForm.elements.date.value) transferForm.elements.date.value = todayLocal();
+        document.getElementById('addTransfer').disabled = state.people.length < 2;
+        document.getElementById('expenseList').innerHTML = state.expenses.length ? state.expenses.slice().reverse().map(e => {
+          const names = [...new Set(e.participantIds)].map(personName).join('、') || '対象者なし';
+          return `<div class="record"><div class="record-main"><p class="record-title">${esc(e.categoryName || '支払い')} · ${esc(personName(e.payerId))}が支払い</p><p class="record-meta">支払日：${esc(e.date || '日付未設定')} · 割り勘対象：${esc(names)}</p></div><span class="record-amount">${yen(e.amount)}</span><button class="btn btn-quiet btn-small" type="button" data-action="remove-expense" data-id="${esc(e.id)}" aria-label="支払いを削除">削除</button></div>`;
+        }).join('') : '<p class="empty">まだ支払いはありません</p>';
+        document.getElementById('obligationList').innerHTML = state.obligations.length ? state.obligations.slice().reverse().map(o => `
+          <div class="record"><div class="record-main"><p class="record-title">${esc(o.categoryName || '個別支払い')} · ${esc(personName(o.fromId))} → ${esc(personName(o.toId))}</p><p class="record-meta">支払予定日：${esc(o.date || '日付未設定')} · ${esc(personName(o.fromId))}さんが支払う必要あり</p></div><span class="record-amount">${yen(o.amount)}</span><button class="btn btn-quiet btn-small" type="button" data-action="remove-obligation" data-id="${esc(o.id)}" aria-label="個別支払いを削除">削除</button></div>`).join('') : '<p class="empty">個別に支払うお金はありません</p>';
+        renderResults();
+      }
+
+      function renderResults() {
+        const result = calculation();
+        const countShares = [...result.owed.values()].reduce((a, b) => a + b, 0);
+        const balanceRows = state.people.length ? state.people.map(p => {
+          const balance = result.balances.get(p.id) || 0;
+          const label = balance > 0 ? '受け取り' : balance < 0 ? '支払い' : '精算済み';
+          const cls = balance > 0 ? 'receive' : balance < 0 ? 'pay' : '';
+          return `<div class="balance"><div class="balance-name">${esc(p.name)}<span class="balance-detail">立替 ${yen(result.paid.get(p.id) || 0)} · 割り勘負担 ${yen(result.owed.get(p.id) || 0)} · 個別支払 ${yen(result.individualPaid.get(p.id) || 0)} · 個別受取 ${yen(result.individualReceived.get(p.id) || 0)}</span></div><div class="balance-value ${cls}">${label}<br>${yen(Math.abs(balance))}</div></div>`;
+        }).join('') : '<p class="empty">メンバーを登録すると結果が表示されます</p>';
+        const settleRows = result.settlements.length ? result.settlements.map(s => `<div class="settlement-row"><span>${esc(personName(s.fromId))} から ${esc(personName(s.toId))} へ</span><strong>${yen(s.amount)}</strong></div>`).join('') : '<p class="settlement-note">追加の支払いはありません。</p>';
+        document.getElementById('resultContent').innerHTML = `
+          <div class="result-totals"><div class="total-box"><span>共有の支払い合計</span><strong>${yen(result.totalSpent)}</strong></div><div class="total-box"><span>割り勘負担合計</span><strong>${yen(countShares)}</strong></div><div class="total-box"><span>個別支払い合計</span><strong>${yen(result.totalIndividual)}</strong></div></div>
+          <div class="balances">${balanceRows}</div>
+          <div class="settlement"><h3>実際の精算方法</h3>${settleRows}<p class="settlement-note">「支払い」の人から「受け取り」の人へ送金してください。送金額の合計が最小になる組み合わせで表示します。</p></div>
+          <p class="result-explain">共有の支払いは各支払いの対象者で均等に分けます。個別支払いは、支払う人の負担に加え、支払先の受取額に加算しています。</p>`;
+      }
+
+      // 各フォームに直接 submit を登録（イベント委譲に依存せず、モバイルSafariでも確実に処理）
+      function handleSubmit(event) {
+        const form = event.currentTarget;
+        event.preventDefault();
+        const data = new FormData(form);
+        if (form.id === 'personForm') {
+          const name = String(data.get('personName') || '').trim();
+          if (!name) { alert('名前を入力してください。'); return; }
+          state.people.push({id: makeId(), name});
+        } else if (form.id === 'categoryForm') {
+          const name = String(data.get('categoryName') || '').trim();
+          if (!name) { alert('支払い内容を入力してください。'); return; }
+          if (state.categories.some(c => c.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+            alert('同じ支払い内容がすでにあります。'); return;
+          }
+          state.categories.push({id: makeId(), name});
+        } else if (form.id === 'expenseForm') {
+          const payerId = String(data.get('payer') || '');
+          const category = state.categories.find(c => c.id === String(data.get('category') || ''));
+          const amount = Number(data.get('amount'));
+          const date = String(data.get('date') || '');
+          const participantIds = data.getAll('participant').map(String);
+          if (!person(payerId) || !category || !Number.isSafeInteger(amount) || amount < 1 || !date) {
+            alert('払った人、支払い内容、日付、1円以上の金額を入力してください。'); return;
+          }
+          if (!participantIds.length) { alert('割り勘の対象者を1人以上選んでください。'); return; }
+          state.expenses.push({id: makeId(), payerId, categoryName: category.name, amount, date, participantIds});
+        } else if (form.id === 'transferForm') {
+          const fromId = String(data.get('from') || '');
+          const toId = String(data.get('to') || '');
+          const category = state.categories.find(c => c.id === String(data.get('category') || ''));
+          const amount = Number(data.get('amount'));
+          const date = String(data.get('date') || '');
+          if (!person(fromId) || !person(toId) || fromId === toId || !category || !Number.isSafeInteger(amount) || amount < 1 || !date) {
+            alert('異なる2人、支払い内容、日付、1円以上の金額を入力してください。'); return;
+          }
+          state.obligations.push({id: makeId(), fromId, toId, categoryName: category.name, amount, date});
+        } else return;
+        save();
+        form.reset();
+        render();
+      }
+      ['personForm', 'categoryForm', 'expenseForm', 'transferForm'].forEach(id => {
+        document.getElementById(id).addEventListener('submit', handleSubmit);
+      });
+
+      app.addEventListener('change', event => {
+        const input = event.target.closest('[data-person-name]');
+        if (!input) return;
+        const p = person(input.dataset.personName);
+        const name = input.value.trim();
+        if (p && name) { p.name = name; save(); render(); }
+      });
+      app.addEventListener('input', event => {
+        const input = event.target.closest('[data-person-name]');
+        if (!input) return;
+        const p = person(input.dataset.personName);
+        if (p && input.value.trim()) { p.name = input.value.trim(); save(); }
+      });
+      app.addEventListener('change', event => {
+        if (event.target.matches('#transferForm select[name="from"]')) {
+          const target = document.querySelector('#transferForm select[name="to"]');
+          const prev = target.value;
+          target.innerHTML = optionMarkup(state.people.filter(p => p.id !== event.target.value), prev);
+        }
+      });
+      app.addEventListener('click', event => {
+        const button = event.target.closest('[data-action]');
+        if (!button) return;
+        const {action, id} = button.dataset;
+        if (action === 'remove-person') {
+          const p = person(id);
+          if (!p) return;
+          if (!confirm(`${p.name}さんを削除しますか？この人が関係する支払い・個別のお金も削除されます。`)) return;
+          state.people = state.people.filter(x => x.id !== id);
+          state.expenses = state.expenses.filter(e => e.payerId !== id).map(e => ({...e, participantIds: e.participantIds.filter(pid => pid !== id)})).filter(e => e.participantIds.length > 0);
+          state.obligations = state.obligations.filter(o => o.fromId !== id && o.toId !== id);
+        } else if (action === 'remove-category') {
+          if (state.categories.length <= 1) { alert('支払い内容は最低1件必要です。'); return; }
+          state.categories = state.categories.filter(x => x.id !== id);
+        } else if (action === 'remove-expense') state.expenses = state.expenses.filter(x => x.id !== id);
+        else if (action === 'remove-obligation') state.obligations = state.obligations.filter(x => x.id !== id);
+        save(); render();
+      });
+
+      document.getElementById('exportBtn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify({version: 2, exportedAt: new Date().toISOString(), ...state}, null, 2)], {type: 'application/json'});
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `旅の精算バックアップ-${new Date().toISOString().slice(0, 10)}.json`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      });
+      const importFile = document.getElementById('importFile');
+      document.getElementById('importBtn').addEventListener('click', () => importFile.click());
+      importFile.addEventListener('change', async () => {
+        const file = importFile.files && importFile.files[0];
+        if (!file) return;
+        try {
+          const data = JSON.parse(await file.text());
+          if (!data || !Array.isArray(data.people) || !Array.isArray(data.categories) || !Array.isArray(data.expenses) || (!Array.isArray(data.obligations) && !Array.isArray(data.transfers))) throw new Error('invalid');
+          if (!confirm('現在の入力内容をバックアップの内容で置き換えますか？')) return;
+          state = normalizeState(data);
+          if (!Array.isArray(data.obligations) && state.obligations.length && !state.categories.some(c => c.name === '個別支払い')) state.categories.push({id: makeId(), name: '個別支払い'});
+          save(); render();
+        } catch { alert('読み込める精算バックアップではありません。'); }
+        finally { importFile.value = ''; }
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
