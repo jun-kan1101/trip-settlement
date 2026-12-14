@@ -47,8 +47,13 @@
     .subhead h3 { margin: 0; }
     .count { background: var(--mint); color: var(--green-dark); border-radius: 99px; padding: 3px 9px; font-size: .78rem; font-weight: 700; }
     .stack { display: grid; gap: 9px; }
-    .person-row, .category-row { display: flex; align-items: center; gap: 8px; }
-    .person-row input { min-width: 0; flex: 1; }
+    .person-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .person-avatar { width: 46px; height: 46px; flex: 0 0 46px; border-radius: 50%; object-fit: cover; background: var(--mint); border: 1px solid var(--line); display: grid; place-items: center; color: var(--green-dark); font-weight: 800; }
+    .person-row input.field { min-width: 90px; flex: 1 1 100px; }
+    .person-photo-input { display: none; }
+    .person-photo-actions { display: flex; gap: 5px; flex: 0 0 auto; }
+    .member-default { display: flex; align-items: center; gap: 5px; flex: 0 0 auto; color: #48615c; font-size: .72rem; font-weight: 700; white-space: nowrap; }
+    .member-default input { width: 18px; height: 18px; margin: 0; accent-color: var(--green); }
     .category-row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
     .field-label { display: block; margin: 0 0 6px; color: #48615c; font-size: .82rem; font-weight: 700; }
     .field { width: 100%; min-height: 46px; padding: 10px 12px; color: var(--ink); background: #fff; border: 1px solid #cbd9d2; border-radius: 11px; outline: none; }
@@ -70,7 +75,11 @@
     .participants { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .check { display: flex; align-items: center; gap: 8px; min-height: 43px; padding: 8px 10px; background: #f6faf7; border: 1px solid var(--line); border-radius: 11px; font-size: .87rem; overflow-wrap: anywhere; }
     .check input { width: 19px; height: 19px; margin: 0; accent-color: var(--green); flex: 0 0 auto; }
+    .check-avatar { width: 30px; height: 30px; flex: 0 0 30px; border-radius: 50%; object-fit: cover; background: var(--mint); border: 1px solid var(--line); }
     .hint { margin: 7px 0 0; color: var(--muted); font-size: .78rem; }
+    .setting-toggle { padding: 11px; border: 1px solid var(--line); border-radius: 12px; background: #f6faf7; }
+    .setting-toggle .check { background: transparent; border: 0; padding: 0; }
+    .setting-toggle .hint { margin-left: 27px; }
     .action-row { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px; }
     .records { display: grid; gap: 9px; margin-top: 14px; }
     .record { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 13px; background: #fbfdfb; }
@@ -133,6 +142,7 @@
         <article class="card">
           <div class="subhead"><h3>メンバー</h3><span id="peopleCount" class="count">0人</span></div>
           <div id="peopleList" class="stack"></div>
+          <p class="hint">「割り勘対象」のチェックは、新しい支払いを登録するときの初期状態です。支払いごとに変更できます。</p>
           <form id="personForm" class="inline-form">
             <input class="field" name="personName" maxlength="40" placeholder="名前を入力" aria-label="追加する人の名前" required>
             <button class="btn btn-small" type="submit">追加</button>
@@ -162,6 +172,7 @@
             <label><span class="field-label">支払日</span><input class="field" name="date" type="date" required></label>
           </div>
           <label><span class="field-label">割り勘の対象者</span><div id="participantChoices" class="participants"></div></label>
+          <label><span class="field-label">備考・コメント（任意）</span><textarea class="field" name="comment" rows="2" maxlength="500" placeholder="例：高速道路代、往復分／追加料金など"></textarea></label>
           <p class="hint">チェックを外した人には、この支払いを割り当てません。1円未満の端数は選択順に割り振ります。</p>
           <div class="action-row"><button class="btn" type="submit">この支払いを追加</button></div>
         </form>
@@ -193,6 +204,8 @@
       <article class="card result-card">
         <div class="section-title"><span class="step">✓</span><div><h2>精算結果</h2><p>割り勘と個別支払いを含めた最終残高です。</p></div></div>
         <div id="resultContent"></div>
+        <div class="action-row"><button id="downloadSettlementImage" class="btn btn-soft" type="button">精算明細を画像で保存</button></div>
+        <p class="hint" style="color:#c4d9d1">全員への共有用に、最終残高・送金方法・支払い明細を1枚のPNG画像にまとめます。</p>
       </article>
     </section>
 
@@ -222,10 +235,10 @@
         obligations: []
       });
       const normalizeState = data => ({
-        people: data.people.filter(x => x && typeof x.id === 'string' && typeof x.name === 'string'),
+        people: data.people.filter(x => x && typeof x.id === 'string' && typeof x.name === 'string').map(x => ({...x, defaultParticipant: x.defaultParticipant !== false})),
         categories: data.categories.filter(x => x && typeof x.id === 'string' && typeof x.name === 'string'),
         expenses: data.expenses.filter(x => x && typeof x.id === 'string' && Number.isFinite(Number(x.amount))).map(x => ({...x, amount: Number(x.amount), participantIds: Array.isArray(x.participantIds) ? x.participantIds : []})),
-        obligations: (Array.isArray(data.obligations) ? data.obligations : Array.isArray(data.transfers) ? data.transfers.map(x => ({...x, categoryName: '個別支払い'})) : []).filter(x => x && typeof x.id === 'string' && Number.isFinite(Number(x.amount))).map(x => ({...x, amount: Number(x.amount)}))
+        obligations: (Array.isArray(data.obligations) ? data.obligations : Array.isArray(data.transfers) ? data.transfers.map(x => ({...x, categoryName: '個別支払い'})) : []).filter(x => x && typeof x.id === 'string' && Number.isFinite(Number(x.amount))).map(x => ({...x, amount: Number(x.amount)})),
       });
       const safeLoad = () => {
         try {
@@ -363,7 +376,13 @@
         document.getElementById('peopleCount').textContent = `${state.people.length}人`;
         document.getElementById('categoryCount').textContent = `${state.categories.length}件`;
         document.getElementById('peopleList').innerHTML = state.people.length ? state.people.map(p => `
-          <div class="person-row"><input class="field" data-person-name="${esc(p.id)}" maxlength="40" value="${esc(p.name)}" aria-label="${esc(p.name)}の名前"><button class="btn btn-quiet btn-small" type="button" data-action="remove-person" data-id="${esc(p.id)}">削除</button></div>`).join('') : '<p class="empty">メンバーを追加してください</p>';
+          <div class="person-row">
+            ${p.photo ? `<img class="person-avatar" src="${esc(p.photo)}" alt="${esc(p.name)}の写真">` : `<span class="person-avatar" aria-label="写真未設定">${esc((p.name || '?').slice(0, 1))}</span>`}
+            <input class="field" data-person-name="${esc(p.id)}" maxlength="40" value="${esc(p.name)}" aria-label="${esc(p.name)}の名前">
+            <div class="person-photo-actions"><input class="person-photo-input" type="file" accept="image/*" data-member-photo="${esc(p.id)}" aria-label="${esc(p.name)}の写真を選択"><button class="btn btn-soft btn-small" type="button" data-action="select-photo" data-id="${esc(p.id)}">写真</button>${p.photo ? `<button class="btn btn-quiet btn-small" type="button" data-action="clear-photo" data-id="${esc(p.id)}">写真削除</button>` : ''}</div>
+            <label class="member-default"><input type="checkbox" data-member-default="${esc(p.id)}" ${p.defaultParticipant !== false ? 'checked' : ''}><span>割り勘対象</span></label>
+            <button class="btn btn-quiet btn-small" type="button" data-action="remove-person" data-id="${esc(p.id)}">削除</button>
+          </div>`).join('') : '<p class="empty">メンバーを追加してください</p>';
         document.getElementById('categoryList').innerHTML = state.categories.length ? state.categories.map(c => `
           <div class="category-row"><span>${esc(c.name)}</span><button class="btn btn-quiet btn-small" type="button" data-action="remove-category" data-id="${esc(c.id)}">削除</button></div>`).join('') : '<p class="empty">支払い内容を追加してください</p>';
         const expenseForm = document.getElementById('expenseForm');
@@ -371,7 +390,7 @@
         expenseForm.elements.category.innerHTML = optionMarkup(state.categories);
         if (!expenseForm.elements.date.value) expenseForm.elements.date.value = todayLocal();
         document.getElementById('participantChoices').innerHTML = state.people.length ? state.people.map(p => `
-          <label class="check"><input type="checkbox" name="participant" value="${esc(p.id)}" checked><span>${esc(p.name)}</span></label>`).join('') : '<p class="empty" style="grid-column:1/-1">先にメンバーを登録してください</p>';
+          <label class="check"><input type="checkbox" name="participant" value="${esc(p.id)}" ${p.defaultParticipant !== false ? 'checked' : ''}>${p.photo ? `<img class="check-avatar" src="${esc(p.photo)}" alt="">` : `<span class="check-avatar" aria-hidden="true"></span>`}<span>${esc(p.name)}</span></label>`).join('') : '<p class="empty" style="grid-column:1/-1">先にメンバーを登録してください</p>';
         const transferForm = document.getElementById('transferForm');
         transferForm.elements.from.innerHTML = optionMarkup(state.people);
         transferForm.elements.to.innerHTML = optionMarkup(state.people.filter(p => p.id !== transferForm.elements.from.value));
@@ -380,7 +399,7 @@
         document.getElementById('addTransfer').disabled = state.people.length < 2;
         document.getElementById('expenseList').innerHTML = state.expenses.length ? state.expenses.slice().reverse().map(e => {
           const names = [...new Set(e.participantIds)].map(personName).join('、') || '対象者なし';
-          return `<div class="record"><div class="record-main"><p class="record-title">${esc(e.categoryName || '支払い')} · ${esc(personName(e.payerId))}が支払い</p><p class="record-meta">支払日：${esc(e.date || '日付未設定')} · 割り勘対象：${esc(names)}</p></div><span class="record-amount">${yen(e.amount)}</span><button class="btn btn-quiet btn-small" type="button" data-action="remove-expense" data-id="${esc(e.id)}" aria-label="支払いを削除">削除</button></div>`;
+          return `<div class="record"><div class="record-main"><p class="record-title">${esc(e.categoryName || '支払い')} · ${esc(personName(e.payerId))}が支払い</p><p class="record-meta">支払日：${esc(e.date || '日付未設定')} · 割り勘対象：${esc(names)}</p>${e.comment ? `<p class="record-meta">備考：${esc(e.comment).replace(/\n/g, '<br>')}</p>` : ''}</div><span class="record-amount">${yen(e.amount)}</span><button class="btn btn-quiet btn-small" type="button" data-action="remove-expense" data-id="${esc(e.id)}" aria-label="支払いを削除">削除</button></div>`;
         }).join('') : '<p class="empty">まだ支払いはありません</p>';
         document.getElementById('obligationList').innerHTML = state.obligations.length ? state.obligations.slice().reverse().map(o => `
           <div class="record"><div class="record-main"><p class="record-title">${esc(o.categoryName || '個別支払い')} · ${esc(personName(o.fromId))} → ${esc(personName(o.toId))}</p><p class="record-meta">支払予定日：${esc(o.date || '日付未設定')} · ${esc(personName(o.fromId))}さんが支払う必要あり</p></div><span class="record-amount">${yen(o.amount)}</span><button class="btn btn-quiet btn-small" type="button" data-action="remove-obligation" data-id="${esc(o.id)}" aria-label="個別支払いを削除">削除</button></div>`).join('') : '<p class="empty">個別に支払うお金はありません</p>';
@@ -394,7 +413,7 @@
           const balance = result.balances.get(p.id) || 0;
           const label = balance > 0 ? '受け取り' : balance < 0 ? '支払い' : '精算済み';
           const cls = balance > 0 ? 'receive' : balance < 0 ? 'pay' : '';
-          return `<div class="balance"><div class="balance-name">${esc(p.name)}<span class="balance-detail">立替 ${yen(result.paid.get(p.id) || 0)} · 割り勘負担 ${yen(result.owed.get(p.id) || 0)} · 個別支払 ${yen(result.individualPaid.get(p.id) || 0)} · 個別受取 ${yen(result.individualReceived.get(p.id) || 0)}</span></div><div class="balance-value ${cls}">${label}<br>${yen(Math.abs(balance))}</div></div>`;
+          return `<div class="balance">${p.photo ? `<img class="check-avatar" src="${esc(p.photo)}" alt="">` : ''}<div class="balance-name">${esc(p.name)}<span class="balance-detail">立替 ${yen(result.paid.get(p.id) || 0)} · 割り勘負担 ${yen(result.owed.get(p.id) || 0)} · 個別支払 ${yen(result.individualPaid.get(p.id) || 0)} · 個別受取 ${yen(result.individualReceived.get(p.id) || 0)}</span></div><div class="balance-value ${cls}">${label}<br>${yen(Math.abs(balance))}</div></div>`;
         }).join('') : '<p class="empty">メンバーを登録すると結果が表示されます</p>';
         const settleRows = result.settlements.length ? result.settlements.map(s => `<div class="settlement-row"><span>${esc(personName(s.fromId))} から ${esc(personName(s.toId))} へ</span><strong>${yen(s.amount)}</strong></div>`).join('') : '<p class="settlement-note">追加の支払いはありません。</p>';
         document.getElementById('resultContent').innerHTML = `
@@ -407,6 +426,80 @@
           <p class="result-explain">計算ルール：①登録メンバー全員を精算対象にします。②立替者には支払額を加算し、割り勘対象者には各自の負担額を差し引きます（立替者自身もチェックした場合は、その人の負担分を差し引きます）。③「支払う人」から金額を差し引き、「支払先」に同額を加算します。④最終送金は各メンバーの最終残高が一致するように組み合わせ、送金回数が少なくなるよう整理します。そのため、③で登録した個別支払いの相手先は、最終的な送金表示ではまとめ先に変わる場合があります。</p>`;
       }
 
+      function downloadSettlementImage() {
+        const result = calculation();
+        const countShares = [...result.owed.values()].reduce((a, b) => a + b, 0);
+        const dateText = new Intl.DateTimeFormat('ja-JP', {dateStyle: 'medium'}).format(new Date());
+        const lines = [];
+        const add = (text, style = 'normal') => lines.push({text: String(text), style});
+        const money = value => `${new Intl.NumberFormat('ja-JP').format(Math.round(value))}円`;
+        add('旅の精算', 'title'); add(`精算明細　作成日：${dateText}`, 'sub'); add('');
+        add('【合計】', 'heading');
+        add(`共有の支払い合計　${money(result.totalSpent)}`);
+        add(`割り勘負担合計　${money(countShares)}`);
+        add(`個別支払い合計　${money(result.totalIndividual)}`); add('');
+        add('【メンバー別の最終残高】', 'heading');
+        state.people.forEach(p => {
+          const balance = result.balances.get(p.id) || 0;
+          const status = balance > 0 ? '受け取り' : balance < 0 ? '支払い' : '精算済み';
+          add(`${p.name}：${status} ${money(Math.abs(balance))}`, 'person');
+          add(`  立替 ${money(result.paid.get(p.id) || 0)} ／ 割り勘負担 ${money(result.owed.get(p.id) || 0)}`);
+          add(`  個別支払 ${money(result.individualPaid.get(p.id) || 0)} ／ 個別受取 ${money(result.individualReceived.get(p.id) || 0)}`);
+        }); add('');
+        add('【実際の精算方法】', 'heading');
+        if (result.settlements.length) result.settlements.forEach(x => add(`${personName(x.fromId)} → ${personName(x.toId)}　${money(x.amount)}`, 'transfer'));
+        else add('追加の送金はありません。'); add('');
+        add('【共有支払いの明細】', 'heading');
+        if (state.expenses.length) state.expenses.forEach((e, index) => {
+          const names = [...new Set(e.participantIds || [])].map(personName).join('、') || '対象者なし';
+          add(`${index + 1}. ${e.date || '日付未設定'}　${e.categoryName || '支払い'}　${personName(e.payerId)}が支払い　${money(e.amount)}`, 'item');
+          add(`   割り勘対象：${names}`); if (e.comment) add(`   備考：${e.comment}`);
+        }); else add('登録された共有支払いはありません。'); add('');
+        add('【個別支払いの明細】', 'heading');
+        if (state.obligations.length) state.obligations.forEach((o, index) => {
+          add(`${index + 1}. ${o.date || '日付未設定'}　${personName(o.fromId)} → ${personName(o.toId)}　${money(o.amount)}`, 'item');
+          if (o.categoryName) add(`   内容：${o.categoryName}`);
+        }); else add('登録された個別支払いはありません。'); add('');
+        add('※金額は円単位。最終送金はメンバー別の最終残高に基づいています。', 'foot');
+        const width = 1200, pad = 64, contentWidth = width - pad * 2;
+        const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+        if (!ctx) { alert('画像を作成できませんでした。'); return; }
+        const fontFor = style => style === 'title' ? 'bold 48px sans-serif' : style === 'heading' ? 'bold 30px sans-serif' : ['person','transfer','item'].includes(style) ? 'bold 25px sans-serif' : style === 'sub' ? '22px sans-serif' : style === 'foot' ? '19px sans-serif' : '22px sans-serif';
+        const lineHeight = style => style === 'title' ? 66 : style === 'heading' ? 48 : style === 'sub' ? 40 : style === 'foot' ? 34 : 38;
+        const wrapped = [];
+        for (const item of lines) {
+          if (!item.text) { wrapped.push({text:'', style:'normal'}); continue; }
+          ctx.font = fontFor(item.style); let current = '';
+          for (const ch of item.text) {
+            if (current && ctx.measureText(current + ch).width > contentWidth) { wrapped.push({text:current, style:item.style}); current = ch; }
+            else current += ch;
+          }
+          if (current) wrapped.push({text:current, style:item.style});
+        }
+        let height = 64; wrapped.forEach(x => height += lineHeight(x.style)); height += 56;
+        canvas.width = width; canvas.height = height;
+        ctx.fillStyle = '#f4f7f3'; ctx.fillRect(0, 0, width, height);
+        ctx.fillStyle = '#123b36'; ctx.fillRect(0, 0, width, 150);
+        let y = 74;
+        for (const item of wrapped) {
+          if (!item.text) { y += 16; continue; }
+          const style = item.style; ctx.font = fontFor(style);
+          if (style === 'title') ctx.fillStyle = '#ffffff';
+          else if (style === 'sub') ctx.fillStyle = '#d8e8e2';
+          else if (style === 'heading') { y += 8; ctx.fillStyle = '#17695b'; ctx.fillText(item.text, pad, y); y += lineHeight(style) - 8; ctx.fillStyle = '#dce7e1'; ctx.fillRect(pad, y - 5, contentWidth, 2); continue; }
+          else if (style === 'transfer') ctx.fillStyle = '#17695b';
+          else if (style === 'foot') ctx.fillStyle = '#667b77'; else ctx.fillStyle = '#18312e';
+          ctx.fillText(item.text, pad, y); y += lineHeight(style);
+        }
+        canvas.toBlob(blob => {
+          if (!blob) { alert('画像の保存に失敗しました。'); return; }
+          const url = URL.createObjectURL(blob), link = document.createElement('a');
+          link.href = url; link.download = `旅の精算明細-${todayLocal()}.png`;
+          document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
+        }, 'image/png');
+      }
+      document.getElementById('downloadSettlementImage').addEventListener('click', downloadSettlementImage);
+
       // 各フォームに直接 submit を登録（イベント委譲に依存せず、モバイルSafariでも確実に処理）
       function handleSubmit(event) {
         const form = event.currentTarget;
@@ -415,7 +508,7 @@
         if (form.id === 'personForm') {
           const name = String(data.get('personName') || '').trim();
           if (!name) { alert('名前を入力してください。'); return; }
-          state.people.push({id: makeId(), name});
+          state.people.push({id: makeId(), name, defaultParticipant: true});
         } else if (form.id === 'categoryForm') {
           const name = String(data.get('categoryName') || '').trim();
           if (!name) { alert('支払い内容を入力してください。'); return; }
@@ -428,12 +521,13 @@
           const category = state.categories.find(c => c.id === String(data.get('category') || ''));
           const amount = Number(data.get('amount'));
           const date = String(data.get('date') || '');
+          const comment = String(data.get('comment') || '').trim();
           const participantIds = data.getAll('participant').map(String);
           if (!person(payerId) || !category || !Number.isSafeInteger(amount) || amount < 1 || !date) {
             alert('払った人、支払い内容、日付、1円以上の金額を入力してください。'); return;
           }
           if (!participantIds.length) { alert('割り勘の対象者を1人以上選んでください。'); return; }
-          state.expenses.push({id: makeId(), payerId, categoryName: category.name, amount, date, participantIds});
+          state.expenses.push({id: makeId(), payerId, categoryName: category.name, amount, date, participantIds, comment});
         } else if (form.id === 'transferForm') {
           const fromId = String(data.get('from') || '');
           const toId = String(data.get('to') || '');
@@ -453,7 +547,55 @@
         document.getElementById(id).addEventListener('submit', handleSubmit);
       });
 
+      // メンバー写真は縮小・圧縮して端末内に保存する（iPhoneの容量対策）。
+      function makeThumbnail(file) {
+        return new Promise((resolve, reject) => {
+          if (!file || !file.type.startsWith('image/')) return reject(new Error('画像ファイルを選択してください。'));
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error('画像を読み込めませんでした。'));
+          reader.onload = () => {
+            const image = new Image();
+            image.onerror = () => reject(new Error('画像を開けませんでした。'));
+            image.onload = () => {
+              const size = 240;
+              const scale = Math.min(size / image.width, size / image.height);
+              const width = Math.max(1, Math.round(image.width * scale));
+              const height = Math.max(1, Math.round(image.height * scale));
+              const canvas = document.createElement('canvas');
+              canvas.width = width; canvas.height = height;
+              const context = canvas.getContext('2d');
+              context.drawImage(image, 0, 0, width, height);
+              try { resolve(canvas.toDataURL('image/jpeg', 0.78)); }
+              catch (error) { reject(error); }
+            };
+            image.src = String(reader.result);
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      app.addEventListener('change', async event => {
+        const photoInput = event.target.closest('[data-member-photo]');
+        if (photoInput) {
+          const p = person(photoInput.dataset.memberPhoto);
+          const file = photoInput.files && photoInput.files[0];
+          if (!p || !file) return;
+          try {
+            p.photo = await makeThumbnail(file);
+            save(); render();
+          } catch (error) {
+            alert(error.message || '写真を登録できませんでした。画像サイズや形式を確認してください。');
+          } finally { photoInput.value = ''; }
+          return;
+        }
+      });
       app.addEventListener('change', event => {
+        const preference = event.target.closest('[data-member-default]');
+        if (preference) {
+          const p = person(preference.dataset.memberDefault);
+          if (p) { p.defaultParticipant = preference.checked; save(); render(); }
+          return;
+        }
         const input = event.target.closest('[data-person-name]');
         if (!input) return;
         const p = person(input.dataset.personName);
@@ -477,7 +619,15 @@
         const button = event.target.closest('[data-action]');
         if (!button) return;
         const {action, id} = button.dataset;
-        if (action === 'remove-person') {
+        if (action === 'select-photo') {
+          const input = app.querySelector('input[data-member-photo=\"' + id + '\"]');
+          if (input) input.click();
+          return;
+        } else if (action === 'clear-photo') {
+          const p = person(id);
+          if (p) { p.photo = ''; save(); render(); }
+          return;
+        } else if (action === 'remove-person') {
           const p = person(id);
           if (!p) return;
           if (!confirm(`${p.name}さんを削除しますか？この人が関係する支払い・個別のお金も削除されます。`)) return;
