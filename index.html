@@ -430,67 +430,75 @@
         const result = calculation();
         const countShares = [...result.owed.values()].reduce((a, b) => a + b, 0);
         const dateText = new Intl.DateTimeFormat('ja-JP', {dateStyle: 'medium'}).format(new Date());
-        const lines = [];
-        const add = (text, style = 'normal') => lines.push({text: String(text), style});
         const money = value => `${new Intl.NumberFormat('ja-JP').format(Math.round(value))}円`;
-        add('旅の精算', 'title'); add(`精算明細　作成日：${dateText}`, 'sub'); add('');
-        add('【合計】', 'heading');
-        add(`共有の支払い合計　${money(result.totalSpent)}`);
-        add(`割り勘負担合計　${money(countShares)}`);
-        add(`個別支払い合計　${money(result.totalIndividual)}`); add('');
-        add('【メンバー別の最終残高】', 'heading');
-        state.people.forEach(p => {
-          const balance = result.balances.get(p.id) || 0;
-          const status = balance > 0 ? '受け取り' : balance < 0 ? '支払い' : '精算済み';
-          add(`${p.name}：${status} ${money(Math.abs(balance))}`, 'person');
-          add(`  立替 ${money(result.paid.get(p.id) || 0)} ／ 割り勘負担 ${money(result.owed.get(p.id) || 0)}`);
-          add(`  個別支払 ${money(result.individualPaid.get(p.id) || 0)} ／ 個別受取 ${money(result.individualReceived.get(p.id) || 0)}`);
-        }); add('');
-        add('【実際の精算方法】', 'heading');
-        if (result.settlements.length) result.settlements.forEach(x => add(`${personName(x.fromId)} → ${personName(x.toId)}　${money(x.amount)}`, 'transfer'));
-        else add('追加の送金はありません。'); add('');
-        add('【共有支払いの明細】', 'heading');
-        if (state.expenses.length) state.expenses.forEach((e, index) => {
-          const names = [...new Set(e.participantIds || [])].map(personName).join('、') || '対象者なし';
-          add(`${index + 1}. ${e.date || '日付未設定'}　${e.categoryName || '支払い'}　${personName(e.payerId)}が支払い　${money(e.amount)}`, 'item');
-          add(`   割り勘対象：${names}`); if (e.comment) add(`   備考：${e.comment}`);
-        }); else add('登録された共有支払いはありません。'); add('');
-        add('【個別支払いの明細】', 'heading');
-        if (state.obligations.length) state.obligations.forEach((o, index) => {
-          add(`${index + 1}. ${o.date || '日付未設定'}　${personName(o.fromId)} → ${personName(o.toId)}　${money(o.amount)}`, 'item');
-          if (o.categoryName) add(`   内容：${o.categoryName}`);
-        }); else add('登録された個別支払いはありません。'); add('');
-        add('※金額は円単位。最終送金はメンバー別の最終残高に基づいています。', 'foot');
         const width = 1200, pad = 64, contentWidth = width - pad * 2;
         const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
         if (!ctx) { alert('画像を作成できませんでした。'); return; }
-        const fontFor = style => style === 'title' ? 'bold 48px sans-serif' : style === 'heading' ? 'bold 30px sans-serif' : ['person','transfer','item'].includes(style) ? 'bold 25px sans-serif' : style === 'sub' ? '22px sans-serif' : style === 'foot' ? '19px sans-serif' : '22px sans-serif';
-        const lineHeight = style => style === 'title' ? 66 : style === 'heading' ? 48 : style === 'sub' ? 40 : style === 'foot' ? 34 : 38;
-        const wrapped = [];
-        for (const item of lines) {
-          if (!item.text) { wrapped.push({text:'', style:'normal'}); continue; }
-          ctx.font = fontFor(item.style); let current = '';
-          for (const ch of item.text) {
-            if (current && ctx.measureText(current + ch).width > contentWidth) { wrapped.push({text:current, style:item.style}); current = ch; }
-            else current += ch;
+        const sections = [
+          { title: '共有支払いの明細', rows: state.expenses.length ? state.expenses.map((e, i) => ({
+            title: `${i + 1}. ${e.date || '日付未設定'}　${e.categoryName || '支払い'}`,
+            lines: [`支払った人：${personName(e.payerId)}　／　金額：${money(e.amount)}`, `割り勘対象：${[...new Set(e.participantIds || [])].map(personName).join('、') || '対象者なし'}`, ...(e.comment ? [`備考：${e.comment}`] : [])]
+          })) : [{title:'登録された共有支払いはありません。', lines:[]} ] },
+          { title: '個別支払いの明細', rows: state.obligations.length ? state.obligations.map((o, i) => ({
+            title: `${i + 1}. ${o.date || '日付未設定'}　個別支払い`,
+            lines: [`支払う人：${personName(o.fromId)}　→　受取る人：${personName(o.toId)}`, `金額：${money(o.amount)}`, ...(o.categoryName ? [`内容：${o.categoryName}`] : [])]
+          })) : [{title:'登録された個別支払いはありません。', lines:[]} ] },
+          { title: '最終計算結果', rows: [
+            {title:'合計金額', lines:[`共有の支払い合計：${money(result.totalSpent)}`, `割り勘負担合計：${money(countShares)}`, `個別支払い合計：${money(result.totalIndividual)}`]},
+            ...state.people.map(p => {
+              const balance = result.balances.get(p.id) || 0;
+              const status = balance > 0 ? '受け取り' : balance < 0 ? '支払い' : '精算済み';
+              return {title:`${p.name}　｜　${status}：${money(Math.abs(balance))}`, lines:[`立替：${money(result.paid.get(p.id) || 0)}　／　割り勘負担：${money(result.owed.get(p.id) || 0)}`, `個別支払：${money(result.individualPaid.get(p.id) || 0)}　／　個別受取：${money(result.individualReceived.get(p.id) || 0)}`]};
+            }),
+            {title:'実際の精算方法', lines: result.settlements.length ? result.settlements.map(x => `${personName(x.fromId)}　→　${personName(x.toId)}　：　${money(x.amount)}`) : ['追加の送金はありません。']}
+          ]}
+        ];
+        const font = {title:'bold 48px sans-serif', sub:'24px sans-serif', section:'bold 32px sans-serif', rowTitle:'bold 25px sans-serif', body:'23px sans-serif', foot:'19px sans-serif'};
+        const wrap = (text, f, maxWidth) => {
+          ctx.font = f; const out=[]; let line='';
+          for (const ch of String(text)) { if (line && ctx.measureText(line+ch).width > maxWidth) { out.push(line); line=ch; } else line+=ch; }
+          if (line) out.push(line); return out;
+        };
+        const rowLayouts = [];
+        let height = 64 + 150 + 36;
+        for (const section of sections) {
+          height += 64;
+          for (const row of section.rows) {
+            const titleLines = wrap(row.title, font.rowTitle, contentWidth - 48);
+            const bodyLines = row.lines.flatMap(t => wrap(t, font.body, contentWidth - 48));
+            const rowHeight = 24 + titleLines.length * 38 + (bodyLines.length ? 12 + bodyLines.length * 35 : 0) + 20;
+            rowLayouts.push({titleLines, bodyLines, rowHeight}); height += rowHeight + 18;
           }
-          if (current) wrapped.push({text:current, style:item.style});
+          height += 22;
         }
-        let height = 64; wrapped.forEach(x => height += lineHeight(x.style)); height += 56;
+        height += 70;
         canvas.width = width; canvas.height = height;
-        ctx.fillStyle = '#f4f7f3'; ctx.fillRect(0, 0, width, height);
-        ctx.fillStyle = '#123b36'; ctx.fillRect(0, 0, width, 150);
-        let y = 74;
-        for (const item of wrapped) {
-          if (!item.text) { y += 16; continue; }
-          const style = item.style; ctx.font = fontFor(style);
-          if (style === 'title') ctx.fillStyle = '#ffffff';
-          else if (style === 'sub') ctx.fillStyle = '#d8e8e2';
-          else if (style === 'heading') { y += 8; ctx.fillStyle = '#17695b'; ctx.fillText(item.text, pad, y); y += lineHeight(style) - 8; ctx.fillStyle = '#dce7e1'; ctx.fillRect(pad, y - 5, contentWidth, 2); continue; }
-          else if (style === 'transfer') ctx.fillStyle = '#17695b';
-          else if (style === 'foot') ctx.fillStyle = '#667b77'; else ctx.fillStyle = '#18312e';
-          ctx.fillText(item.text, pad, y); y += lineHeight(style);
+        ctx.fillStyle = '#f3f5f4'; ctx.fillRect(0,0,width,height);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(pad,32,contentWidth,118);
+        ctx.strokeStyle = '#aeb8b4'; ctx.lineWidth = 2; ctx.strokeRect(pad,32,contentWidth,118);
+        ctx.fillStyle = '#173b35'; ctx.font = font.title; ctx.fillText('旅の精算', pad+28, 92);
+        ctx.fillStyle = '#52645f'; ctx.font = font.sub; ctx.fillText(`精算明細　作成日：${dateText}`, pad+30, 128);
+        let y = 182, rowIndex = 0;
+        for (const section of sections) {
+          ctx.fillStyle = '#e4ece8'; ctx.fillRect(pad,y,contentWidth,52);
+          ctx.strokeStyle = '#8b9c95'; ctx.lineWidth = 2; ctx.strokeRect(pad,y,contentWidth,52);
+          ctx.fillStyle = '#174d42'; ctx.font = font.section; ctx.fillText(section.title,pad+20,y+36); y += 68;
+          for (const row of section.rows) {
+            const layout = rowLayouts[rowIndex++];
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(pad,y,contentWidth,layout.rowHeight);
+            ctx.strokeStyle = '#9daaa5'; ctx.lineWidth = 2; ctx.strokeRect(pad,y,contentWidth,layout.rowHeight);
+            let ty = y+34; ctx.fillStyle = '#173b35'; ctx.font = font.rowTitle;
+            for (const line of layout.titleLines) { ctx.fillText(line,pad+22,ty); ty+=38; }
+            if (layout.bodyLines.length) {
+              ty += 4; ctx.fillStyle = '#344943'; ctx.font = font.body;
+              for (const line of layout.bodyLines) { ctx.fillText(line,pad+22,ty); ty+=35; }
+            }
+            y += layout.rowHeight + 18;
+          }
+          y += 22;
         }
+        ctx.fillStyle = '#64736e'; ctx.font = font.foot;
+        ctx.fillText('※金額は円単位です。最終精算結果は登録内容をもとに計算しています。',pad,y+10);
         canvas.toBlob(blob => {
           if (!blob) { alert('画像の保存に失敗しました。'); return; }
           const url = URL.createObjectURL(blob), link = document.createElement('a');
