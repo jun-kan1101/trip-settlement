@@ -310,23 +310,25 @@
           individualTransfers.push({fromId, toId, amount});
         }
 
-        // ④ 共有支払いだけを、立替・負担の残高から精算する。
-        const debtors = [...sharedBalances.entries()]
+        // ④ 最終残高をもとに送金先を整理する。
+        // 個別支払いの登録内容は残高計算に反映しつつ、
+        // 最終送金では人を経由する支払いをまとめ、送金回数を減らす。
+        const debtors = [...balances.entries()]
           .filter(([, amount]) => amount < 0)
           .map(([id, amount]) => ({id, remaining: -amount}))
           .sort((a, b) => b.remaining - a.remaining);
-        const creditors = [...sharedBalances.entries()]
+        const creditors = [...balances.entries()]
           .filter(([, amount]) => amount > 0)
           .map(([id, amount]) => ({id, remaining: amount}))
           .sort((a, b) => b.remaining - a.remaining);
 
-        const combinedTransfers = [...individualTransfers];
+        const settlements = [];
         let i = 0;
         let j = 0;
         while (i < debtors.length && j < creditors.length) {
           const amount = Math.min(debtors[i].remaining, creditors[j].remaining);
           if (amount > 0) {
-            combinedTransfers.push({
+            settlements.push({
               fromId: debtors[i].id,
               toId: creditors[j].id,
               amount
@@ -336,26 +338,6 @@
           }
           if (debtors[i].remaining === 0) i++;
           if (creditors[j].remaining === 0) j++;
-        }
-
-        // ⑤ 同じ2人の間だけ送金を合算し、逆方向は相殺する。
-        // これにより、個別支払いの相手先を別の人へ付け替えない。
-        const pairTotals = new Map();
-        for (const transfer of combinedTransfers) {
-          const [a, b] = [transfer.fromId, transfer.toId].sort();
-          const key = `${a}::${b}`;
-          if (!pairTotals.has(key)) pairTotals.set(key, {a, b, net: 0});
-          const pair = pairTotals.get(key);
-          pair.net += transfer.fromId === a ? transfer.amount : -transfer.amount;
-        }
-
-        const settlements = [];
-        for (const pair of pairTotals.values()) {
-          if (pair.net > 0) {
-            settlements.push({fromId: pair.a, toId: pair.b, amount: pair.net});
-          } else if (pair.net < 0) {
-            settlements.push({fromId: pair.b, toId: pair.a, amount: -pair.net});
-          }
         }
 
         // 表示する送金が、①〜③で算出した最終残高と一致するか検証する。
@@ -419,10 +401,10 @@
           <div class="result-totals"><div class="total-box"><span>共有の支払い合計</span><strong>${yen(result.totalSpent)}</strong></div><div class="total-box"><span>割り勘負担合計</span><strong>${yen(countShares)}</strong></div><div class="total-box"><span>個別支払い合計</span><strong>${yen(result.totalIndividual)}</strong></div></div>
           <div class="balances">${balanceRows}</div>
           <div class="settlement"><h3>実際の精算方法</h3>${settleRows}
-            <p class="settlement-note">表示された「支払う人」から「受け取る人」へ送金してください。③の個別支払いは登録された支払元・支払先を維持し、②の共有精算と同じ2人間に限って合算・相殺しています。</p>
+            <p class="settlement-note">表示された「支払う人」から「受け取る人」へ送金してください。③の個別支払いの登録内容は最終残高に反映されます。最終送金では人を経由する支払いもまとめるため、登録時の支払先と表示上の送金先が異なる場合があります。</p>
             ${result.allSettled ? '' : '<p class="settlement-note" style="color:#a7483d;font-weight:800">精算額の整合性を確認できません。入力内容を確認してください。</p>'}
           </div>
-          <p class="result-explain">計算ルール：①登録メンバー全員を精算対象にします。②立替者には支払額を加算し、割り勘対象者には各自の負担額を差し引きます（立替者自身もチェックした場合は、その人の負担分を差し引きます）。③「支払う人」から金額を差し引き、「支払先」に同額を加算します。③の個別支払いは登録された相手同士で送金し、②の共有精算と同じ2人間に限って合算・相殺します。別の人を支払先に付け替えません。</p>`;
+          <p class="result-explain">計算ルール：①登録メンバー全員を精算対象にします。②立替者には支払額を加算し、割り勘対象者には各自の負担額を差し引きます（立替者自身もチェックした場合は、その人の負担分を差し引きます）。③「支払う人」から金額を差し引き、「支払先」に同額を加算します。④最終送金は各メンバーの最終残高が一致するように組み合わせ、送金回数が少なくなるよう整理します。そのため、③で登録した個別支払いの相手先は、最終的な送金表示ではまとめ先に変わる場合があります。</p>`;
       }
 
       // 各フォームに直接 submit を登録（イベント委譲に依存せず、モバイルSafariでも確実に処理）
